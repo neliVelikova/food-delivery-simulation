@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Food Delivery Optimization</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  font-family: Arial;
+  background: #f4f6f8;
+  text-align: center;
+}
+
+.container {
+  background: white;
+  padding: 20px;
+  margin: 20px auto;
+  width: 700px;
+  border-radius: 10px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+input {
+  margin: 5px;
+  padding: 5px;
+}
+
+button {
+  padding: 10px 20px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+canvas {
+  margin-top: 20px;
+}
+
+#details {
+  margin-top: 15px;
+  font-size: 16px;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+<h2>🚚 Food Delivery Optimization</h2>
+
+<h4>Parameters</h4>
+
+Delivery Price: <input id="price" type="number" value="5"><br>
+Driver Salary: <input id="salary" type="number" value="80"><br>
+Base Orders: <input id="orders" type="number" value="100"><br>
+Penalty: <input id="penalty" type="number" value="2"><br>
+Max Delivery Radius (km): <input id="radius" type="number" value="10"><br>
+
+<button onclick="runSimulation()">Run Simulation</button>
+
+<h3 id="result"></h3>
+<div id="details"></div>
+
+<canvas id="profitChart"></canvas>
+<canvas id="lateChart"></canvas>
+
+</div>
+
+<script>
+
+let profitChart, lateChart;
+
+async function runSimulation() {
+
+    const deliveryPrice = Number(document.getElementById("price").value);
+    const driverSalary = Number(document.getElementById("salary").value);
+    const baseOrders = Number(document.getElementById("orders").value);
+    const penalty = Number(document.getElementById("penalty").value);
+    const maxRadius = Number(document.getElementById("radius").value);
+
+    const simulations = 500;
+
+    let driversArr = [];
+    let profitArr = [];
+    let lateArr = [];
+
+    let bestProfit = -Infinity;
+    let bestDrivers = 0;
+    let bestLate = 0;
+    let bestRefused = 0;
+
+    // изчистваме данните (без destroy)
+    if (profitChart) {
+        profitChart.data.labels = [];
+        profitChart.data.datasets[0].data = [];
+        profitChart.update();
+    }
+
+    if (lateChart) {
+        lateChart.data.labels = [];
+        lateChart.data.datasets[0].data = [];
+        lateChart.update();
+    }
+
+    for (let drivers = 1; drivers <= 20; drivers++) {
+
+        let totalProfit = 0;
+        let totalLate = 0;
+        let totalRefused = 0;
+
+        for (let i = 0; i < simulations; i++) {
+
+            const seasons = ["Spring", "Summer", "Autumn", "Winter"];
+            const season = seasons[Math.floor(Math.random() * seasons.length)];
+            let seasonFactor = 1.0;
+
+            switch (season) {
+                case "Spring": seasonFactor = 1.0; break;
+                case "Summer": seasonFactor = 1.3; break;
+                case "Autumn": seasonFactor = 0.9; break;
+                case "Winter": seasonFactor = 1.2; break;
+            }
+
+            let weekendFactor = Math.random() < 0.3 ? 1.6 : 1.0;
+            let noise = 0.8 + 0.4 * Math.random();
+
+            let orders = baseOrders * seasonFactor * weekendFactor * noise;
+            let capacity = drivers * 24;
+
+            let served = 0, late = 0, refused = 0;
+
+            for (let j = 0; j < Math.round(orders); j++) {
+                let distance = Math.random() * 15;
+
+                if (distance <= maxRadius) {
+                    if (served < capacity) served++;
+                    else late++;
+                } else {
+                    refused++;
+                }
+            }
+
+            let revenue = served * deliveryPrice;
+            let cost = drivers * driverSalary;
+            let profit = revenue - cost - penalty * late;
+
+            totalProfit += profit;
+            totalLate += late;
+            totalRefused += refused;
+        }
+
+        let avgProfit = totalProfit / simulations;
+        let avgLate = totalLate / simulations;
+        let avgRefused = totalRefused / simulations;
+
+        driversArr.push(drivers);
+        profitArr.push(avgProfit);
+        lateArr.push(avgLate);
+
+        // плавно обновяване
+        updateChart(profitChart, "profitChart", "Profit", driversArr, profitArr);
+        updateChart(lateChart, "lateChart", "Late Orders", driversArr, lateArr);
+
+        if (avgProfit > bestProfit) {
+            bestProfit = avgProfit;
+            bestDrivers = drivers;
+            bestLate = avgLate;
+            bestRefused = avgRefused;
+        }
+
+        // по-бавно и плавно
+        await new Promise(r => setTimeout(r, 250));
+    }
+
+    document.getElementById("result").innerText =
+        "✅ Optimal Drivers: " + bestDrivers;
+
+    document.getElementById("details").innerHTML =
+        "Average Daily Profit: $" + bestProfit.toFixed(2) + "<br>" +
+        "Late Orders: " + bestLate.toFixed(1) + "<br>" +
+        "Refused Orders: " + bestRefused.toFixed(1);
+}
+
+function updateChart(chartRef, id, label, labels, data) {
+
+    if (!chartRef) {
+        const newChart = new Chart(document.getElementById(id), {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: label,
+                    data: data,
+                    fill: false
+                }]
+            },
+            options: {
+                animation: {
+                    duration: 800
+                }
+            }
+        });
+
+        if (id === "profitChart") profitChart = newChart;
+        else lateChart = newChart;
+
+    } else {
+        chartRef.data.labels = labels;
+        chartRef.data.datasets[0].data = data;
+        chartRef.update();
+    }
+}
+
+</script>
+
+</body>
+</html>
